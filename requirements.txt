@@ -44,7 +44,6 @@ urllib3==2.2.1
 # OpenCV e pyzbar removidos (não necessários na web)
 # w3lib==2.2.1
 zope.interface==6.4.post2
-pyzbar==0.1.9
 
 # Flask e dependências da aplicação web
 Flask==3.0.0
