@@ -9,8 +9,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Html5-QRCode Library -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
     <!-- Header -->
@@ -26,9 +24,9 @@
                         <span class="icon">📊</span>
                         <span>Ver Dados</span>
                     </button>
-                    <button class="btn btn-success" id="downloadBtn" aria-label="Baixar arquivo CSV">
+                    <button class="btn btn-success" id="downloadBtn" aria-label="Gerar planilha CSV">
                         <span class="icon">⬇️</span>
-                        <span>Download CSV</span>
+                        <span>Gerar Planilha</span>
                     </button>
                 </nav>
             </div>
@@ -43,7 +41,7 @@
                 <div class="hero-content">
                     <h2 class="hero-title">Controle Financeiro Simplificado</h2>
                     <p class="hero-description">
-                        Cole a URL da sua nota fiscal NFCe e deixe a tecnologia organizar seus dados automaticamente.
+                        Leia varias notas fiscais pela camera do celular e gere uma planilha ao final da sessao.
                     </p>
                 </div>
 
@@ -86,7 +84,7 @@
                 <div class="scanner-container">
                     <div class="scanner-header">
                         <h3>📷 Escaneie os QR Codes das NFCes</h3>
-                        <p>Posicione cada QR Code na câmera - pode ler várias notas seguidas!</p>
+                        <p>Use a camera nativa do celular para ler varias notas antes de gerar a planilha.</p>
                     </div>
                     <div id="qr-reader" class="qr-reader">
                         <div class="qr-reader-placeholder">
@@ -94,6 +92,14 @@
                             <p>Clique em "Iniciar Scanner" para começar</p>
                         </div>
                     </div>
+                    <input
+                        type="file"
+                        id="cameraFallbackInput"
+                        accept="image/*"
+                        capture="environment"
+                        class="sr-only"
+                        aria-hidden="true"
+                    >
                     
                     <div class="scanner-controls">
                         <button type="button" class="btn btn-danger" id="stopScanBtn" style="display: none;">
@@ -114,6 +120,25 @@
                         <p>QR Code detectado!</p>
                         <small id="scannedUrl"></small>
                     </div>
+                    <div id="sessionPanel" class="session-panel">
+                        <div class="session-summary">
+                            <span class="session-label">Notas lidas nesta sessao</span>
+                            <strong id="sessionCount">0</strong>
+                        </div>
+                        <p class="session-last">
+                            Ultima leitura: <span id="sessionLastUrl">Nenhuma nota lida ainda.</span>
+                        </p>
+                        <div class="session-actions">
+                            <button type="button" class="btn btn-success" id="finishSessionBtn">
+                                <span class="icon">⬇️</span>
+                                Gerar planilha da sessao
+                            </button>
+                            <button type="button" class="btn btn-outline" id="newSessionBtn">
+                                <span class="icon">🔄</span>
+                                Nova sessao
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Alert Messages -->
@@ -123,22 +148,22 @@
                 <div class="info-card">
                     <h3 class="info-title">📱 Como usar:</h3>
                     <ol class="info-list">
-                        <li>Clique em <strong>"Iniciar Scanner"</strong> para ativar a câmera</li>
-                        <li>Permita o acesso à câmera quando solicitado</li>
+                        <li>Clique em <strong>"Iniciar Scanner"</strong> para ativar a camera nativa</li>
+                        <li>Permita o acesso a camera quando solicitado</li>
                         <li>Aponte para o <strong>QR Code</strong> da primeira nota fiscal</li>
-                        <li>Aguarde o processamento (3 segundos)</li>
-                        <li><strong>Continue escaneando</strong> quantas notas quiser sem parar!</li>
-                        <li>Clique em <strong>"Parar Scanner"</strong> quando terminar</li>
+                        <li>Aguarde a NFCe ser adicionada a sessao</li>
+                        <li><strong>Continue escaneando</strong> quantas notas quiser</li>
+                        <li>Clique em <strong>"Gerar planilha da sessao"</strong> quando terminar</li>
                     </ol>
                     <div class="info-tip">
                         <strong>💡 Dicas para melhor leitura:</strong>
                         <ul style="margin-top: 8px; margin-left: 20px;">
                             <li>Mantenha distância de 10-20cm do QR Code</li>
-                            <li>Flash ativa automaticamente (se disponível)</li>
+                            <li>Use o botao de flash se o aparelho suportar</li>
                             <li>Certifique-se de que há boa iluminação</li>
                             <li>Evite reflexos e sombras sobre o QR Code</li>
                             <li>Mantenha o celular firme e paralelo ao código</li>
-                            <li><strong>Aguarde 3s entre cada nota</strong> para processar</li>
+                            <li>Use Chrome/Edge em HTTPS para ter leitura nativa em tempo real</li>
                         </ul>
                     </div>
                 </div>

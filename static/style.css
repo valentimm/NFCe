@@ -66,6 +66,18 @@ body {
     padding: 0 var(--spacing-lg);
 }
 
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* Header */
 .header {
     background: rgba(255, 255, 255, 0.95);
@@ -362,6 +374,11 @@ body {
     object-fit: cover;
 }
 
+.scan-video {
+    min-height: 400px;
+    background: var(--gray-900);
+}
+
 /* Overlay de ajuda no scanner */
 .qr-reader::after {
     content: '';
@@ -460,6 +477,53 @@ body {
     word-break: break-all;
 }
 
+.session-panel {
+    margin-top: var(--spacing-lg);
+    padding: var(--spacing-lg);
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    text-align: left;
+}
+
+.session-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-sm);
+}
+
+.session-label {
+    color: var(--gray-600);
+    font-weight: 600;
+}
+
+.session-summary strong {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: white;
+    font-size: 1.5rem;
+}
+
+.session-last {
+    color: var(--gray-600);
+    font-size: 0.875rem;
+    word-break: break-word;
+    margin-bottom: var(--spacing-md);
+}
+
+.session-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-md);
+}
+
 .nfce-form {
     margin-bottom: var(--spacing-xl);
 }
@@ -546,6 +610,12 @@ body {
     background: #fee2e2;
     border: 1px solid var(--danger);
     color: #991b1b;
+}
+
+.alert-info {
+    background: #dbeafe;
+    border: 1px solid #60a5fa;
+    color: #1e3a8a;
 }
 
 .alert-icon {
@@ -829,6 +899,15 @@ body {
     
     .nav {
         width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .session-actions {
+        flex-direction: column;
+    }
+
+    .session-actions .btn {
         justify-content: center;
     }
     

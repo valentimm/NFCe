@@ -2,7 +2,7 @@ import scrapy
 
 class NfcedataSpider(scrapy.Spider):
     name = "nfcedata"
-    allowed_domains = ["www.fazenda.pr.gov.br"]
+    allowed_domains = []
 
     custom_settings = {
         "ROBOTSTXT_OBEY": False, #
@@ -18,8 +18,8 @@ class NfcedataSpider(scrapy.Spider):
                 "overwrite": False,
             }
         },
-        # Definição da ordem das colunas no CSV
-        "FEED_EXPORT_FIELDS": ["local", "name", "quantidade", "unidade", "valor", "desconto"],
+        # Definicao da ordem das colunas no CSV, alinhada com a API Flask.
+        "FEED_EXPORT_FIELDS": ["Estabelecimento", "Produto", "Quantidade", "Unidade", "Valor_Total", "Desconto"],
     }
 
     def start_requests(self):
@@ -53,10 +53,10 @@ class NfcedataSpider(scrapy.Spider):
                     desconto_final = f"-{clean_desc}"
 
             yield {
-                "local": estabelecimento.strip() if estabelecimento else "Nao identificado",
-                "name": name.strip() if name else "",
-                "quantidade": qtd.strip().replace("Qtde.:", "").strip() if qtd else "",
-                "unidade": un.strip().replace("UN:", "").strip() if un else "",
-                "valor": valor.strip() if valor else "",
-                "desconto": desconto_final
+                "Estabelecimento": estabelecimento.strip() if estabelecimento else "Nao identificado",
+                "Produto": name.strip() if name else "",
+                "Quantidade": qtd.strip().replace("Qtde.:", "").strip() if qtd else "",
+                "Unidade": un.strip().replace("UN:", "").strip() if un else "",
+                "Valor_Total": valor.strip() if valor else "",
+                "Desconto": desconto_final
             }
