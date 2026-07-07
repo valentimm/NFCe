@@ -9,8 +9,8 @@
 ## ✨ Funcionalidades
 
 - 🌐 **Interface Web Moderna** - Design responsivo e acessível (WCAG 2.1)
-- � **Scanner de QR Code Integrado** - Use a câmera do celular/computador
-- 🔄 **Processamento Automático** - Cole URL ou escaneie QR code
+- 📷 **Scanner nativo de QR Code** - Use a camera do celular pelo navegador, sem biblioteca externa de leitura
+- 🔄 **Sessao com multiplas notas** - Escaneie varias NFCes antes de gerar a planilha
 - 📊 **Dashboard Inteligente** - Estatísticas em tempo real
 - 💾 **Exportação de Dados** - Download em formato CSV
 - 📱 **100% Responsivo** - Funciona em qualquer dispositivo
@@ -71,15 +71,12 @@ http://localhost:5000
 ### Aplicação Web (Recomendado)
 
 1. Abra a aplicação no navegador
-2. **Opção 1 - Scanner QR**: 
-   - Clique em "Escanear QR Code"
+2. **Scanner QR**:
+   - Clique em "Iniciar Scanner"
    - Permita acesso à câmera
    - Aponte para o QR Code da nota
-   - Processamento automático! ✨
-3. **Opção 2 - Manual**:
-   - Copie a URL da NFCe
-   - Cole no campo de entrada
-   - Clique em "Processar"
+   - Continue lendo quantas notas quiser na mesma sessao
+3. Clique em "Gerar planilha da sessao" para baixar o CSV
 4. ✅ Dados salvos e estatísticas atualizadas!
 
 ### Modo Webcam (Original)

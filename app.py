@@ -11,6 +11,7 @@ import json
 from datetime import datetime
 import subprocess
 import logging
+from urllib.parse import urlparse
 
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
@@ -21,26 +22,70 @@ app.config['SECRET_KEY'] = 'nfce-reader-secret-key-2024'
 
 # Caminho do arquivo CSV
 CSV_FILE = "nfc_data.csv"
+CSV_HEADERS = ["Estabelecimento", "Produto", "Quantidade", "Unidade", "Valor_Total", "Desconto"]
+
+LEGACY_FIELD_MAP = {
+    "local": "Estabelecimento",
+    "name": "Produto",
+    "quantidade": "Quantidade",
+    "unidade": "Unidade",
+    "valor": "Valor_Total",
+    "desconto": "Desconto",
+}
 
 def init_csv():
     """Inicializa o arquivo CSV se não existir"""
     if not os.path.exists(CSV_FILE):
         with open(CSV_FILE, mode="w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f, delimiter=';')
-            writer.writerow(["Estabelecimento", "Produto", "Quantidade", "Unidade", "Valor_Total", "Desconto"])
+            writer.writerow(CSV_HEADERS)
         logger.info("CSV inicializado com sucesso")
+
+def normalize_row(row):
+    """Normaliza linhas antigas e novas para o formato usado pela interface."""
+    normalized = {header: row.get(header, "") for header in CSV_HEADERS}
+
+    for legacy_key, current_key in LEGACY_FIELD_MAP.items():
+        if not normalized[current_key] and row.get(legacy_key):
+            normalized[current_key] = row.get(legacy_key, "")
+
+    return normalized
+
+def read_csv_data():
+    """Le os dados do CSV, aceitando arquivos gerados por versoes antigas."""
+    if not os.path.exists(CSV_FILE):
+        return []
+
+    data = []
+    with open(CSV_FILE, mode="r", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f, delimiter=';')
+        for row in reader:
+            data.append(normalize_row(row))
+
+    return data
+
+def is_valid_nfce_url(url):
+    """Valida URLs de QR Code NFCe sem restringir a um unico estado."""
+    parsed = urlparse(url)
+
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return False
+
+    normalized = url.lower()
+    nfce_tokens = ("nfce", "nfc-e", "nfe", "chavenfe", "chaveacesso")
+    government_tokens = ("fazenda", "sefaz", "receita", "nfe.fazenda.gov.br")
+
+    return any(token in normalized for token in nfce_tokens) and any(
+        token in normalized for token in government_tokens
+    )
 
 def run_spider(url):
     """Executa o spider Scrapy via subprocess"""
     try:
-        # Comando Scrapy com proteção para Windows
-        comando = f'scrapy crawl nfcedata -a url="{url}"'
-        
         # Executar Scrapy como subprocess
         result = subprocess.run(
-            comando,
+            [sys.executable, "-m", "scrapy", "crawl", "nfcedata", "-a", f"url={url}"],
             cwd="nfceReader/",
-            shell=True,
             capture_output=True,
             text=True,
             timeout=30
@@ -66,14 +111,14 @@ def index():
 def process_nfce():
     """Processa uma URL de NFCe"""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         url = data.get('url', '').strip()
         
         if not url:
             return jsonify({"success": False, "message": "URL não fornecida"}), 400
         
-        # Validar URL
-        if 'fazenda' not in url.lower() or 'nfce' not in url.lower():
+        # Validar URL de NFCe sem limitar a um portal estadual especifico.
+        if not is_valid_nfce_url(url):
             return jsonify({
                 "success": False, 
                 "message": "URL inválida. Certifique-se de que é uma URL de NFCe"
@@ -107,15 +152,7 @@ def process_nfce():
 def get_data():
     """Retorna os dados do CSV"""
     try:
-        if not os.path.exists(CSV_FILE):
-            return jsonify({"success": True, "data": []})
-        
-        data = []
-        with open(CSV_FILE, mode="r", encoding="utf-8-sig") as f:
-            reader = csv.DictReader(f, delimiter=';')
-            for row in reader:
-                data.append(row)
-        
+        data = read_csv_data()
         return jsonify({"success": True, "data": data})
     except Exception as e:
         logger.error(f"Erro ao ler dados: {str(e)}")
@@ -125,7 +162,7 @@ def get_data():
 def download_csv():
     """Download do arquivo CSV"""
     try:
-        if not os.path.exists(CSV_FILE):
+        if not os.path.exists(CSV_FILE) or not read_csv_data():
             return jsonify({"success": False, "message": "Nenhum dado disponível"}), 404
         
         return send_file(
@@ -154,22 +191,7 @@ def clear_data():
 def get_stats():
     """Retorna estatísticas dos dados"""
     try:
-        if not os.path.exists(CSV_FILE):
-            return jsonify({
-                "success": True,
-                "stats": {
-                    "total_items": 0,
-                    "total_value": 0,
-                    "total_discount": 0,
-                    "stores": []
-                }
-            })
-        
-        data = []
-        with open(CSV_FILE, mode="r", encoding="utf-8-sig") as f:
-            reader = csv.DictReader(f, delimiter=';')
-            for row in reader:
-                data.append(row)
+        data = read_csv_data()
         
         # Calcular estatísticas
         total_items = len(data)
