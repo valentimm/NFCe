@@ -44,7 +44,6 @@ urllib3==2.2.1
 # w3lib precisa ficar fixo: versoes novas quebram o import do Scrapy 2.11.2
 w3lib==2.2.1
 zope.interface==6.4.post2
-pyzbar==0.1.9
 
 # Flask e dependências da aplicação web
 Flask==3.0.0
