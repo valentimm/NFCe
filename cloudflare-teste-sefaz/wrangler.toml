@@ -1,0 +1,4 @@
+name = "nfce-teste-sefaz"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# Worker TEMPORÁRIO de teste; defina o secret TOKEN. Sem banco D1.
