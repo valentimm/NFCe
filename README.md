@@ -9,10 +9,11 @@
 ## ✨ Funcionalidades
 
 - 🌐 **Interface Web Moderna** - Design responsivo e acessível (WCAG 2.1)
-- 📷 **Scanner nativo de QR Code** - Use a camera do celular pelo navegador, sem biblioteca externa de leitura
-- 🔄 **Sessao com multiplas notas** - Escaneie varias NFCes antes de gerar a planilha
-- 📊 **Dashboard Inteligente** - Estatísticas em tempo real
-- 💾 **Exportação de Dados** - Download em formato CSV
+- 📷 **Scanner de QR Code** - Leitor nativo do navegador (BarcodeDetector) e, onde ele não existe (ex.: iPhone/Safari), o jsQR incluído em `static/vendor`
+- 🔄 **Sessão com múltiplas notas** - As notas entram numa fila e o scanner continua ativo; notas repetidas (mesma chave de acesso) são ignoradas
+- 🖼️ **Ler por foto ou colar link** - Alternativas quando a câmera não está disponível
+- 📊 **Relatórios e gráficos** - Gasto por estabelecimento, participação no total, produtos com maior gasto e mais comprados
+- 💾 **Exportação** - Excel (.xlsx com abas e gráficos), PDF com gráficos e CSV
 - 📱 **100% Responsivo** - Funciona em qualquer dispositivo
 - ⚡ **Performance Otimizada** - Carregamento rápido e fluido
 - ☁️ **Deploy Fácil** - Railway, Render, Heroku (pronto para produção)
@@ -143,8 +144,18 @@ NFCe/
 | `POST` | `/api/process` | Processa URL da NFCe |
 | `GET` | `/api/data` | Retorna dados salvos |
 | `GET` | `/api/stats` | Retorna estatísticas |
+| `GET` | `/api/report` | Relatório para os gráficos (`?top=8`) |
 | `GET` | `/api/download` | Download do CSV |
+| `GET` | `/api/download/<formato>` | Download em `csv`, `xlsx` ou `pdf` (também aceita `?format=`) |
 | `POST` | `/api/clear` | Limpa todos os dados |
+
+Os dados ficam em `nfc_data.csv` (e `nfc_processed.json`, com as chaves já lidas) na raiz do projeto. Para guardar em outra pasta, por exemplo um volume persistente, defina `NFCE_DATA_DIR`.
+
+### Testes
+
+```bash
+python -m unittest discover -s tests
+```
 
 Veja [WEB_README.md](WEB_README.md) para detalhes da API.
 
@@ -232,8 +243,9 @@ app.run(debug=True, port=5001)  # Mudou de 5000 para 5001
 
 - [ ] Autenticação de usuários
 - [ ] PWA (Progressive Web App)
-- [ ] Gráficos e relatórios
-- [ ] Exportação em Excel/PDF
+- [x] Gráficos e relatórios
+- [x] Exportação em Excel/PDF
+- [ ] Gráficos por período (exige salvar a data de emissão da nota)
 - [ ] Modo escuro
 - [ ] Categorização automática
 

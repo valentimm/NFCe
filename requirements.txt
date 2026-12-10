@@ -41,8 +41,8 @@ twisted-iocpsupport==1.0.4; sys_platform == 'win32'
 typing_extensions==4.12.2
 urllib3==2.2.1
 
-# OpenCV e pyzbar removidos (não necessários na web)
-# w3lib==2.2.1
+# w3lib precisa ficar fixo: versoes novas quebram o import do Scrapy 2.11.2
+w3lib==2.2.1
 zope.interface==6.4.post2
 pyzbar==0.1.9
 
@@ -55,3 +55,6 @@ click==8.1.7
 itsdangerous==2.1.2
 blinker==1.7.0
 gunicorn==21.2.0
+# Exportacao Excel e PDF
+openpyxl==3.1.5
+fpdf2==2.8.3

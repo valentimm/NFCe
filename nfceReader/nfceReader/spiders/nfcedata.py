@@ -1,4 +1,9 @@
+import os
+
 import scrapy
+
+# O app Flask informa o caminho do CSV; sem ele, mantem o caminho antigo (raiz do projeto).
+CSV_OUTPUT = os.environ.get("NFCE_CSV_FILE", "../nfc_data.csv")
 
 class NfcedataSpider(scrapy.Spider):
     name = "nfcedata"
@@ -8,7 +13,7 @@ class NfcedataSpider(scrapy.Spider):
         "ROBOTSTXT_OBEY": False, #
         "USER_AGENT": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", #
         "FEEDS": {
-            "../nfc_data.csv": {
+            CSV_OUTPUT: {
                 "format": "csv",
                 "encoding": "utf-8-sig",
                 "item_export_kwargs": {

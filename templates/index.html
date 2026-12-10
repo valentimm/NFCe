@@ -2,230 +2,300 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Leitor de NFCe - Controle suas notas fiscais de forma simples e eficiente">
-    <title>NFCe Web Reader - Controle Fiscal Inteligente</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta name="theme-color" content="#4f46e5">
+    <title>NFCe Reader - Controle Fiscal Inteligente</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+    <a class="skip-link" href="#scanner">Pular para o leitor</a>
+
     <!-- Header -->
     <header class="header">
-        <div class="container">
-            <div class="header-content">
-                <h1 class="logo">
-                    <span class="logo-icon">📋</span>
-                    NFCe Reader
-                </h1>
-                <nav class="nav" role="navigation" aria-label="Menu principal">
-                    <button class="btn btn-outline" id="viewDataBtn" aria-label="Visualizar dados salvos">
-                        <span class="icon">📊</span>
-                        <span>Ver Dados</span>
+        <div class="container header-content">
+            <a class="logo" href="/" aria-label="NFCe Reader - início">
+                <span class="logo-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                </span>
+                <span>NFCe <strong>Reader</strong></span>
+            </a>
+            <nav class="nav" aria-label="Menu principal">
+                <button class="btn btn-ghost" id="viewDataBtn" type="button">
+                    <span class="icon" aria-hidden="true">📄</span>
+                    <span class="btn-label">Ver dados</span>
+                </button>
+                <a class="btn btn-ghost hide-sm" href="#relatorios">
+                    <span class="icon" aria-hidden="true">📊</span>
+                    <span class="btn-label">Relatórios</span>
+                </a>
+                <div class="dropdown" id="exportDropdown">
+                    <button class="btn btn-primary" id="downloadBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="exportMenu">
+                        <span class="icon" aria-hidden="true">⬇️</span>
+                        <span class="btn-label">Exportar</span>
                     </button>
-                    <button class="btn btn-success" id="downloadBtn" aria-label="Gerar planilha CSV">
-                        <span class="icon">⬇️</span>
-                        <span>Gerar Planilha</span>
-                    </button>
-                </nav>
-            </div>
+                    <div class="dropdown-menu" id="exportMenu" role="menu" hidden>
+                        <button type="button" role="menuitem" data-export="xlsx"><span>📗</span> Excel (.xlsx)</button>
+                        <button type="button" role="menuitem" data-export="pdf"><span>📕</span> PDF com gráficos</button>
+                        <button type="button" role="menuitem" data-export="csv"><span>📄</span> CSV</button>
+                    </div>
+                </div>
+            </nav>
         </div>
     </header>
 
-    <!-- Main Content -->
     <main class="main">
         <div class="container">
-            <!-- Hero Section -->
-            <section class="hero">
+            <!-- Hero + stats -->
+            <section class="hero" aria-labelledby="heroTitle">
                 <div class="hero-content">
-                    <h2 class="hero-title">Controle Financeiro Simplificado</h2>
+                    <p class="eyebrow">Notas fiscais de consumidor</p>
+                    <h1 class="hero-title" id="heroTitle">Escaneie, acompanhe e exporte seus gastos</h1>
                     <p class="hero-description">
-                        Leia varias notas fiscais pela camera do celular e gere uma planilha ao final da sessao.
+                        Leia várias NFC-e pela câmera do celular, veja os gastos por loja e produto e gere a planilha em Excel, PDF ou CSV ao final da sessão.
                     </p>
                 </div>
 
-                <!-- Stats Cards -->
                 <div class="stats-grid" id="statsGrid">
                     <div class="stat-card">
-                        <div class="stat-icon">🛒</div>
+                        <div class="stat-icon" aria-hidden="true">💰</div>
                         <div class="stat-content">
-                            <div class="stat-value" id="statItems">0</div>
-                            <div class="stat-label">Produtos</div>
-                        </div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon">💰</div>
-                        <div class="stat-content">
+                            <div class="stat-label">Total gasto</div>
                             <div class="stat-value" id="statValue">R$ 0,00</div>
-                            <div class="stat-label">Total Gasto</div>
                         </div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon">🏪</div>
+                        <div class="stat-icon" aria-hidden="true">🛒</div>
                         <div class="stat-content">
-                            <div class="stat-value" id="statStores">0</div>
+                            <div class="stat-label">Produtos</div>
+                            <div class="stat-value" id="statItems">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" aria-hidden="true">🏪</div>
+                        <div class="stat-content">
                             <div class="stat-label">Estabelecimentos</div>
+                            <div class="stat-value" id="statStores">0</div>
                         </div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon">🎁</div>
+                        <div class="stat-icon" aria-hidden="true">🎁</div>
                         <div class="stat-content">
-                            <div class="stat-value" id="statDiscount">R$ 0,00</div>
                             <div class="stat-label">Descontos</div>
+                            <div class="stat-value" id="statDiscount">R$ 0,00</div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Input Section -->
-            <section class="input-section">
-                <!-- QR Scanner -->
-                <div class="scanner-container">
-                    <div class="scanner-header">
-                        <h3>📷 Escaneie os QR Codes das NFCes</h3>
-                        <p>Use a camera nativa do celular para ler varias notas antes de gerar a planilha.</p>
+            <!-- Alertas -->
+            <div id="alertContainer" class="alert-container" aria-live="polite"></div>
+
+            <div class="workspace">
+                <!-- Scanner -->
+                <section class="card scanner-container" id="scanner" aria-labelledby="scannerTitle">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title" id="scannerTitle">Leitor de QR Code</h2>
+                            <p class="card-subtitle">Aponte para o QR Code no rodapé da nota. A câmera continua ativa para a próxima.</p>
+                        </div>
+                        <span class="engine-badge" id="engineBadge" hidden></span>
                     </div>
-                    <div id="qr-reader" class="qr-reader">
+
+                    <div id="qr-reader" class="qr-reader" data-state="idle">
                         <div class="qr-reader-placeholder">
-                            <div class="camera-icon">📷</div>
-                            <p>Clique em "Iniciar Scanner" para começar</p>
+                            <div class="camera-icon" aria-hidden="true">📷</div>
+                            <p>Toque em <strong>Iniciar scanner</strong> para abrir a câmera</p>
                         </div>
                     </div>
-                    <input
-                        type="file"
-                        id="cameraFallbackInput"
-                        accept="image/*"
-                        capture="environment"
-                        class="sr-only"
-                        aria-hidden="true"
-                    >
-                    
+                    <p class="scan-status" id="scanStatus" role="status" aria-live="polite"></p>
+
+                    <input type="file" id="cameraFallbackInput" accept="image/*" capture="environment" class="sr-only" tabindex="-1" aria-hidden="true">
+
                     <div class="scanner-controls">
-                        <button type="button" class="btn btn-danger" id="stopScanBtn" style="display: none;">
-                            <span class="icon">⏹️</span>
-                            Parar Scanner
+                        <button type="button" class="btn btn-primary btn-lg" id="startScanBtn">
+                            <span class="icon" aria-hidden="true">📷</span>
+                            Iniciar scanner
                         </button>
-                        <button type="button" class="btn btn-outline" id="toggleFlashBtn" style="display: none;">
-                            <span class="icon">💡</span>
+                        <button type="button" class="btn btn-danger" id="stopScanBtn" hidden>
+                            <span class="icon" aria-hidden="true">⏹️</span>
+                            Parar
+                        </button>
+                        <button type="button" class="btn btn-outline" id="toggleFlashBtn" hidden aria-pressed="false">
+                            <span class="icon" aria-hidden="true">💡</span>
                             Flash
                         </button>
-                        <button type="button" class="btn btn-primary btn-lg" id="startScanBtn">
-                            <span class="icon">📷</span>
-                            Iniciar Scanner
+                        <button type="button" class="btn btn-outline" id="switchCameraBtn" hidden>
+                            <span class="icon" aria-hidden="true">🔄</span>
+                            Trocar câmera
+                        </button>
+                        <button type="button" class="btn btn-outline" id="photoScanBtn">
+                            <span class="icon" aria-hidden="true">🖼️</span>
+                            Ler por foto
                         </button>
                     </div>
-                    <div id="scanResult" class="scan-result" style="display: none;">
-                        <div class="result-icon">✅</div>
-                        <p>QR Code detectado!</p>
-                        <small id="scannedUrl"></small>
+
+                    <form class="manual-form" id="manualForm" autocomplete="off">
+                        <label class="form-label" for="manualUrl">Ou cole o link da NFC-e</label>
+                        <div class="input-row">
+                            <input class="form-input" type="url" id="manualUrl" inputmode="url" placeholder="https://...fazenda.../nfce/qrcode?p=..." required>
+                            <button class="btn btn-outline" type="submit">Adicionar</button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Sessao -->
+                <section class="card session-panel" id="sessionPanel" aria-labelledby="sessionTitle">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title" id="sessionTitle">Sessão atual</h2>
+                            <p class="card-subtitle"><strong id="sessionCount">0</strong> <span id="sessionCountLabel">notas lidas</span><span id="sessionPending"></span></p>
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm" id="newSessionBtn">
+                            <span class="icon" aria-hidden="true">🧹</span>
+                            Nova sessão
+                        </button>
                     </div>
-                    <div id="sessionPanel" class="session-panel">
-                        <div class="session-summary">
-                            <span class="session-label">Notas lidas nesta sessao</span>
-                            <strong id="sessionCount">0</strong>
-                        </div>
-                        <p class="session-last">
-                            Ultima leitura: <span id="sessionLastUrl">Nenhuma nota lida ainda.</span>
-                        </p>
-                        <div class="session-actions">
-                            <button type="button" class="btn btn-success" id="finishSessionBtn">
-                                <span class="icon">⬇️</span>
-                                Gerar planilha da sessao
+
+                    <ul class="note-list" id="noteList" aria-live="polite"></ul>
+                    <div class="note-empty" id="noteEmpty">
+                        <span aria-hidden="true">🧾</span>
+                        <p>Nenhuma nota lida nesta sessão ainda.</p>
+                        <small id="sessionLastUrl">As notas aparecem aqui conforme você escaneia.</small>
+                    </div>
+
+                    <div class="session-actions">
+                        <p class="form-label">Gerar planilha da sessão</p>
+                        <div class="export-buttons">
+                            <button type="button" class="btn btn-success" id="finishSessionBtn" data-export="xlsx">
+                                <span class="icon" aria-hidden="true">📗</span>
+                                Excel
                             </button>
-                            <button type="button" class="btn btn-outline" id="newSessionBtn">
-                                <span class="icon">🔄</span>
-                                Nova sessao
+                            <button type="button" class="btn btn-outline" data-export="pdf">
+                                <span class="icon" aria-hidden="true">📕</span>
+                                PDF
+                            </button>
+                            <button type="button" class="btn btn-outline" data-export="csv">
+                                <span class="icon" aria-hidden="true">📄</span>
+                                CSV
                             </button>
                         </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Relatorios -->
+            <section class="reports" id="relatorios" aria-labelledby="reportsTitle">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title" id="reportsTitle">Relatórios de gastos</h2>
+                        <p class="section-subtitle">Calculados a partir dos itens lidos. As notas não trazem data de emissão salva, então não há gráfico por período.</p>
                     </div>
                 </div>
 
-                <!-- Alert Messages -->
-                <div id="alertContainer" role="alert" aria-live="polite"></div>
+                <div class="reports-empty card" id="reportsEmpty">
+                    <span aria-hidden="true">📊</span>
+                    <p>Os gráficos aparecem depois da primeira nota lida.</p>
+                </div>
 
-                <!-- How to Use -->
-                <div class="info-card">
-                    <h3 class="info-title">📱 Como usar:</h3>
-                    <ol class="info-list">
-                        <li>Clique em <strong>"Iniciar Scanner"</strong> para ativar a camera nativa</li>
-                        <li>Permita o acesso a camera quando solicitado</li>
-                        <li>Aponte para o <strong>QR Code</strong> da primeira nota fiscal</li>
-                        <li>Aguarde a NFCe ser adicionada a sessao</li>
-                        <li><strong>Continue escaneando</strong> quantas notas quiser</li>
-                        <li>Clique em <strong>"Gerar planilha da sessao"</strong> quando terminar</li>
-                    </ol>
-                    <div class="info-tip">
-                        <strong>💡 Dicas para melhor leitura:</strong>
-                        <ul style="margin-top: 8px; margin-left: 20px;">
-                            <li>Mantenha distância de 10-20cm do QR Code</li>
-                            <li>Use o botao de flash se o aparelho suportar</li>
-                            <li>Certifique-se de que há boa iluminação</li>
-                            <li>Evite reflexos e sombras sobre o QR Code</li>
-                            <li>Mantenha o celular firme e paralelo ao código</li>
-                            <li>Use Chrome/Edge em HTTPS para ter leitura nativa em tempo real</li>
-                        </ul>
-                    </div>
+                <div class="charts-grid" id="chartsGrid" hidden>
+                    <article class="card chart-card">
+                        <h3 class="chart-title">Gasto por estabelecimento</h3>
+                        <div class="bar-chart" id="chartStores"></div>
+                    </article>
+                    <article class="card chart-card">
+                        <h3 class="chart-title">Participação no total</h3>
+                        <div class="donut-chart" id="chartShare"></div>
+                    </article>
+                    <article class="card chart-card">
+                        <h3 class="chart-title">Produtos com maior gasto</h3>
+                        <div class="bar-chart" id="chartProducts"></div>
+                    </article>
+                    <article class="card chart-card">
+                        <h3 class="chart-title">Mais comprados</h3>
+                        <ol class="rank-list" id="chartFrequent"></ol>
+                        <p class="chart-footnote" id="chartDiscountNote"></p>
+                    </article>
                 </div>
             </section>
+
+            <!-- Como usar -->
+            <details class="card info-card">
+                <summary class="info-title">Como usar e dicas de leitura</summary>
+                <div class="info-grid">
+                    <ol class="info-list">
+                        <li>Toque em <strong>Iniciar scanner</strong> e permita o acesso à câmera.</li>
+                        <li>Enquadre o <strong>QR Code</strong> da nota dentro da moldura.</li>
+                        <li>A nota entra na fila e é lida em segundo plano. Já pode apontar para a próxima.</li>
+                        <li>No fim, gere a planilha em <strong>Excel</strong>, <strong>PDF</strong> ou <strong>CSV</strong>.</li>
+                    </ol>
+                    <ul class="info-tips">
+                        <li>QR pequeno? Aproxime até ele ocupar a moldura e espere o foco.</li>
+                        <li>Use o flash em locais escuros, se o aparelho tiver.</li>
+                        <li>Se a câmera estiver desfocada, toque em <strong>Trocar câmera</strong>.</li>
+                        <li>A câmera exige HTTPS. No iPhone e no Android funciona no navegador.</li>
+                        <li>Sem câmera? Use <strong>Ler por foto</strong> ou cole o link da nota.</li>
+                    </ul>
+                </div>
+            </details>
         </div>
     </main>
 
     <!-- Data Modal -->
-    <div id="dataModal" class="modal" role="dialog" aria-labelledby="modalTitle" aria-modal="true" style="display: none;">
+    <div id="dataModal" class="modal" role="dialog" aria-labelledby="modalTitle" aria-modal="true" hidden>
         <div class="modal-overlay" id="modalOverlay"></div>
         <div class="modal-content">
             <div class="modal-header">
-                <h2 id="modalTitle" class="modal-title">📊 Dados Salvos</h2>
+                <h2 id="modalTitle" class="modal-title">Itens salvos</h2>
                 <div class="modal-actions">
-                    <button class="btn btn-danger btn-sm" id="clearDataBtn" aria-label="Limpar todos os dados">
-                        🗑️ Limpar Tudo
-                    </button>
-                    <button class="modal-close" id="closeModal" aria-label="Fechar modal">✕</button>
+                    <button class="btn btn-danger btn-sm" id="clearDataBtn" type="button">🗑️ Limpar tudo</button>
+                    <button class="modal-close" id="closeModal" type="button" aria-label="Fechar">✕</button>
                 </div>
             </div>
+            <div class="modal-toolbar">
+                <input class="form-input" type="search" id="tableFilter" placeholder="Filtrar por produto ou estabelecimento" aria-label="Filtrar itens">
+                <span class="table-summary" id="tableSummary"></span>
+            </div>
             <div class="modal-body">
-                <div class="table-container">
-                    <div id="loadingTable" class="loading-state">
-                        <div class="spinner"></div>
-                        <p>Carregando dados...</p>
-                    </div>
-                    <div id="emptyState" class="empty-state" style="display: none;">
-                        <div class="empty-icon">📭</div>
-                        <h3>Nenhum dado encontrado</h3>
-                        <p>Processe uma NFCe para começar</p>
-                    </div>
-                    <div id="tableWrapper" style="display: none;">
-                        <table class="data-table" role="table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Estabelecimento</th>
-                                    <th scope="col">Produto</th>
-                                    <th scope="col">Quantidade</th>
-                                    <th scope="col">Unidade</th>
-                                    <th scope="col">Valor Total</th>
-                                    <th scope="col">Desconto</th>
-                                </tr>
-                            </thead>
-                            <tbody id="dataTableBody">
-                                <!-- Data will be inserted here -->
-                            </tbody>
-                        </table>
-                    </div>
+                <div id="loadingTable" class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Carregando dados...</p>
+                </div>
+                <div id="emptyState" class="empty-state" hidden>
+                    <div class="empty-icon">📭</div>
+                    <h3>Nenhum dado encontrado</h3>
+                    <p>Escaneie uma NFC-e para começar</p>
+                </div>
+                <div id="tableWrapper" class="table-container" hidden>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Estabelecimento</th>
+                                <th scope="col">Produto</th>
+                                <th scope="col" class="num">Qtd.</th>
+                                <th scope="col">Un.</th>
+                                <th scope="col" class="num">Valor</th>
+                                <th scope="col" class="num">Desconto</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody"></tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Footer -->
     <footer class="footer">
         <div class="container">
-            <p class="footer-text">
-                Desenvolvido com ❤️ para facilitar seu controle financeiro
-            </p>
+            <p class="footer-text">Desenvolvido com ❤️ para facilitar seu controle financeiro</p>
         </div>
     </footer>
 
+    <script>window.NFCE_JSQR_URL = "{{ url_for('static', filename='vendor/jsQR.min.js') }}";</script>
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>
