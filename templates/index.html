@@ -44,6 +44,15 @@
                         <button type="button" role="menuitem" data-export="csv"><span>📄</span> CSV</button>
                     </div>
                 </div>
+                {% if user %}
+                <form class="user-menu" method="post" action="{{ url_for('auth.logout') }}">
+                    <span class="user-email hide-sm" title="{{ user.email }}">{{ user.nome or user.email }}</span>
+                    <button class="btn btn-ghost" type="submit" title="Sair da conta">
+                        <span class="icon" aria-hidden="true">🚪</span>
+                        <span class="btn-label">Sair</span>
+                    </button>
+                </form>
+                {% endif %}
             </nav>
         </div>
     </header>

@@ -1,5 +1,8 @@
 # 📋 NFCe Web Reader
 
+> **Cloudflare (Containers + D1, com login):** veja [cloudflare/README.md](cloudflare/README.md).
+
+
 > Sistema web moderno e acessível para ler e processar notas fiscais NFCe, simplificando seu controle financeiro.
 
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)

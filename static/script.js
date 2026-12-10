@@ -1,3 +1,13 @@
+// Se a sessao de login expirar, qualquer chamada da API devolve 401: volta para a tela de login.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+    const response = await nativeFetch(...args);
+    if (response.status === 401) {
+        window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+    }
+    return response;
+};
+
 /**
  * NFCe Web Reader - Frontend
  * Scanner nativo (BarcodeDetector) + fallback jsQR, sessao, graficos e exportacao.
@@ -861,23 +871,23 @@ async function handleDownload(format = 'xlsx') {
 }
 
 async function handleNewSession() {
-    if (!confirm('Iniciar uma nova sessão? Os dados já lidos nesta sessão serão removidos.')) return;
+    if (!confirm('Iniciar uma nova sessão? As notas desta sessão saem da tela, mas continuam guardadas na sua conta.')) return;
     await stopQRScanner(false);
-    await clearServerData('Nova sessão iniciada. Leia os QRs das próximas notas.');
+    await clearServerData('Nova sessão iniciada. Leia os QRs das próximas notas.', '/api/session/new');
     resetSessionState();
 }
 
 async function handleClearData() {
-    if (!confirm('Tem certeza que deseja limpar TODOS os dados? Esta ação não pode ser desfeita.')) return;
+    if (!confirm('Tem certeza que deseja apagar TODAS as suas notas, inclusive o histórico? Esta ação não pode ser desfeita.')) return;
     await stopQRScanner(false);
     await clearServerData('Dados limpos com sucesso.');
     resetSessionState();
     closeModal();
 }
 
-async function clearServerData(successMessage) {
+async function clearServerData(successMessage, endpoint = '/api/clear') {
     try {
-        const response = await fetch('/api/clear', { method: 'POST' });
+        const response = await fetch(endpoint, { method: 'POST' });
         const data = await response.json();
         if (!data.success) throw new Error(data.message || 'Erro ao limpar dados.');
         showAlert(successMessage, 'success');

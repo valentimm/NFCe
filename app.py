@@ -3,100 +3,70 @@ NFCe Web Reader - Backend Flask
 Aplicação web para ler e processar notas fiscais NFCe
 """
 
-from flask import Flask, render_template, request, jsonify, send_file
-from io import BytesIO
+from flask import Flask, render_template, request, jsonify, send_file, g
+from io import BytesIO, StringIO
 import os
 import sys
 import csv
-import json
-from datetime import datetime
+import tempfile
+from datetime import datetime, timedelta
 import subprocess
 import logging
 import re
-import threading
 from urllib.parse import urlparse
 
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from nfce_web import auth
 from nfce_web.exporters import build_pdf, build_xlsx
 from nfce_web.reports import build_report
+from nfce_web.storage import IntegrityError, NotesRepository, create_backend
 
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+IS_PRODUCTION = os.environ.get('FLASK_ENV') == 'production'
 
 app = Flask(__name__)
 # Em producao defina SECRET_KEY no ambiente; o valor abaixo e so para uso local.
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'nfce-reader-dev-key')
+if IS_PRODUCTION and app.config['SECRET_KEY'] == 'nfce-reader-dev-key':
+    logger.warning("SECRET_KEY nao definida: os logins nao estao protegidos. Defina SECRET_KEY.")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=IS_PRODUCTION,
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
+# Railway e o Worker da Cloudflare ficam na frente do app e repassam X-Forwarded-*.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-# Caminho do arquivo CSV. Por padrao fica na raiz do projeto; defina NFCE_DATA_DIR
-# (ex.: o ponto de montagem de um volume persistente) para guardar em outro lugar.
+# Pasta de dados locais (SQLite). No Cloudflare Container o banco e o D1.
 DATA_DIR = os.path.abspath(os.environ.get("NFCE_DATA_DIR") or BASE_DIR)
 os.makedirs(DATA_DIR, exist_ok=True)
-CSV_FILE = os.path.join(DATA_DIR, "nfc_data.csv")
 SPIDER_DIR = os.path.join(BASE_DIR, "nfceReader")
-# Chaves das notas ja lidas na sessao, para nao somar a mesma NFC-e duas vezes.
-PROCESSED_FILE = os.path.join(DATA_DIR, "nfc_processed.json")
-_processed_lock = threading.Lock()
 CSV_HEADERS = ["Estabelecimento", "Produto", "Quantidade", "Unidade", "Valor_Total", "Desconto"]
 
-LEGACY_FIELD_MAP = {
-    "local": "Estabelecimento",
-    "name": "Produto",
-    "quantidade": "Quantidade",
-    "unidade": "Unidade",
-    "valor": "Valor_Total",
-    "desconto": "Desconto",
-}
+repo = NotesRepository(create_backend(DATA_DIR))
+app.config['NFCE_REPO'] = repo
+app.register_blueprint(auth.bp)
+app.before_request(auth.load_current_user)
 
-def init_csv():
-    """Inicializa o arquivo CSV se não existir"""
-    if not os.path.exists(CSV_FILE):
-        with open(CSV_FILE, mode="w", newline="", encoding="utf-8-sig") as f:
-            writer = csv.writer(f, delimiter=';')
-            writer.writerow(CSV_HEADERS)
-        logger.info("CSV inicializado com sucesso")
 
-def normalize_row(row):
-    """Normaliza linhas antigas e novas para o formato usado pela interface."""
-    normalized = {header: row.get(header, "") for header in CSV_HEADERS}
-
-    for legacy_key, current_key in LEGACY_FIELD_MAP.items():
-        if not normalized[current_key] and row.get(legacy_key):
-            normalized[current_key] = row.get(legacy_key, "")
-
-    return normalized
-
-def read_csv_data():
-    """Le os dados do CSV, aceitando arquivos gerados por versoes antigas."""
-    if not os.path.exists(CSV_FILE):
+def read_spider_csv(path):
+    """Le o CSV temporario gravado pelo spider (sem cabecalho, separador ;)."""
+    if not os.path.exists(path):
         return []
+    with open(path, mode="r", encoding="utf-8-sig") as f:
+        return [dict(zip(CSV_HEADERS, row)) for row in csv.reader(f, delimiter=';') if any(row)]
 
-    data = []
-    with open(CSV_FILE, mode="r", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f, delimiter=';')
-        for row in reader:
-            data.append(normalize_row(row))
-
-    return data
 
 def get_note_key(url):
     """Chave de acesso (44 digitos) da NFC-e; se nao houver, usa a propria URL."""
     match = re.search(r"\d{44}", url)
     return match.group(0) if match else url.strip()
-
-def load_processed_keys():
-    if not os.path.exists(PROCESSED_FILE):
-        return set()
-    try:
-        with open(PROCESSED_FILE, encoding="utf-8") as f:
-            return set(json.load(f))
-    except (OSError, ValueError):
-        return set()
-
-def save_processed_keys(keys):
-    with open(PROCESSED_FILE, "w", encoding="utf-8") as f:
-        json.dump(sorted(keys), f)
 
 def is_valid_nfce_url(url):
     """Valida URLs de QR Code NFCe sem restringir a um unico estado."""
@@ -113,17 +83,17 @@ def is_valid_nfce_url(url):
         token in normalized for token in government_tokens
     )
 
-def run_spider(url):
-    """Executa o spider Scrapy via subprocess"""
+def run_spider(url, output_file):
+    """Executa o spider Scrapy via subprocess; os itens vao para output_file (CSV)."""
     try:
         # Executar Scrapy como subprocess
         result = subprocess.run(
             [sys.executable, "-m", "scrapy", "crawl", "nfcedata", "-a", f"url={url}"],
             cwd=SPIDER_DIR,
-            env={**os.environ, "NFCE_CSV_FILE": CSV_FILE},
+            env={**os.environ, "NFCE_CSV_FILE": output_file},
             capture_output=True,
             text=True,
-            timeout=30
+            timeout=int(os.environ.get("PROCESS_TIMEOUT", 30))
         )
         
         if result.returncode == 0:
@@ -142,13 +112,40 @@ def run_spider(url):
         return {"success": False, "message": str(e)}
 
 @app.route('/')
+@auth.login_required
 def index():
     """Página principal"""
-    return render_template('index.html')
+    return render_template('index.html', user=g.user)
+
+@app.route('/healthz')
+def healthz():
+    return jsonify({"ok": True, "backend": repo.backend.name})
+
+def scrape_note(url):
+    """Roda o spider num arquivo temporario e devolve (resultado, linhas)."""
+    fd, tmp_path = tempfile.mkstemp(prefix="nfce_", suffix=".csv")
+    os.close(fd)
+    os.remove(tmp_path)  # o feed do Scrapy cria o arquivo
+    try:
+        result = run_spider(url, tmp_path)
+        rows = read_spider_csv(tmp_path) if result["success"] else []
+        return result, rows
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+def _duplicate_response(existing):
+    when = (existing.get("lida_em") or "")[:10]
+    if existing.get("sessao_encerrada_em"):
+        message = f"Esta NFC-e já foi lida antes ({when}) e está no seu histórico."
+    else:
+        message = "Esta NFC-e já foi adicionada nesta sessão."
+    return jsonify({"success": False, "duplicate": True, "message": message}), 409
 
 @app.route('/api/process', methods=['POST'])
+@auth.login_required
 def process_nfce():
-    """Processa uma URL de NFCe"""
+    """Processa uma URL de NFCe e grava a nota para o usuario logado"""
     try:
         data = request.get_json(silent=True) or {}
         url = data.get('url', '').strip()
@@ -163,67 +160,77 @@ def process_nfce():
                 "message": "URL inválida. Certifique-se de que é uma URL de NFCe"
             }), 400
         
+        user_id = g.user["id"]
         note_key = get_note_key(url)
-        if note_key in load_processed_keys():
+        existing = repo.find_note(user_id, note_key)
+        if existing:
+            return _duplicate_response(existing)
+
+        result, new_rows = scrape_note(url)
+        if not result["success"]:
+            return jsonify({"success": False, "message": result["message"]}), 500
+
+        if not new_rows:
+            # O portal respondeu, mas nenhum produto foi encontrado (pagina de erro,
+            # nota ainda nao disponivel ou layout diferente do esperado).
             return jsonify({
                 "success": False,
-                "duplicate": True,
-                "message": "Esta NFC-e já foi adicionada nesta sessão."
-            }), 409
+                "message": "A página da NFCe abriu, mas nenhum produto foi encontrado. "
+                           "Confira se a nota já está disponível no portal e tente novamente.",
+                "items_added": 0
+            }), 422
 
-        # Inicializar CSV se necessário
-        init_csv()
-        rows_before = len(read_csv_data())
-        
-        # Executar o spider
-        result = run_spider(url)
-        
-        if result["success"]:
-            new_rows = read_csv_data()[rows_before:]
-            if not new_rows:
-                # O portal respondeu, mas nenhum produto foi encontrado (pagina de erro,
-                # nota ainda nao disponivel ou layout diferente do esperado).
-                return jsonify({
-                    "success": False,
-                    "message": "A página da NFCe abriu, mas nenhum produto foi encontrado. "
-                               "Confira se a nota já está disponível no portal e tente novamente.",
-                    "items_added": 0
-                }), 422
+        new_report = build_report(new_rows)
+        store = new_report["stores"][0]["name"] if new_report["stores"] else ""
+        try:
+            repo.save_note(user_id, note_key, url, new_rows, store, new_report["totals"]["value"])
+        except IntegrityError:
+            # Outra aba ou aparelho gravou a mesma nota enquanto o spider rodava.
+            return _duplicate_response(repo.find_note(user_id, note_key) or {})
 
-            with _processed_lock:
-                keys = load_processed_keys()
-                keys.add(note_key)
-                save_processed_keys(keys)
-
-            new_report = build_report(new_rows)
-            return jsonify({
-                "success": True,
-                "message": "NFCe processada com sucesso!",
-                "items_added": len(new_rows),
-                "store": new_report["stores"][0]["name"] if new_report["stores"] else "",
-                "total": new_report["totals"]["value"],
-            })
-        else:
-            return jsonify({
-                "success": False,
-                "message": result["message"]
-            }), 500
+        return jsonify({
+            "success": True,
+            "message": "NFCe processada com sucesso!",
+            "items_added": len(new_rows),
+            "store": store,
+            "total": new_report["totals"]["value"],
+        })
             
     except Exception as e:
-        logger.error(f"Erro no endpoint /api/process: {str(e)}")
+        logger.exception("Erro no endpoint /api/process")
         return jsonify({
             "success": False, 
             "message": f"Erro interno: {str(e)}"
         }), 500
 
+def current_rows():
+    """Itens da sessao atual do usuario logado (?escopo=todas inclui o historico)."""
+    only_current = request.args.get('escopo') != 'todas'
+    return repo.list_items(g.user["id"], only_current_session=only_current)
+
+@app.route('/api/me', methods=['GET'])
+@auth.login_required
+def get_me():
+    return jsonify({"success": True, "user": {"email": g.user["email"], "nome": g.user["nome"]}})
+
 @app.route('/api/data', methods=['GET'])
+@auth.login_required
 def get_data():
-    """Retorna os dados do CSV"""
+    """Retorna os itens do usuario logado"""
     try:
-        data = read_csv_data()
-        return jsonify({"success": True, "data": data})
+        return jsonify({"success": True, "data": current_rows()})
     except Exception as e:
         logger.error(f"Erro ao ler dados: {str(e)}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+@app.route('/api/notas', methods=['GET'])
+@auth.login_required
+def get_notes():
+    """Todas as notas ja lidas pelo usuario (sessao atual e historico)"""
+    try:
+        return jsonify({"success": True, "notas": repo.list_notes(g.user["id"])})
+    except Exception as e:
+        logger.error(f"Erro ao listar notas: {str(e)}")
         return jsonify({"success": False, "message": str(e)}), 500
 
 EXPORT_FORMATS = {
@@ -231,8 +238,17 @@ EXPORT_FORMATS = {
     "pdf": ("application/pdf", build_pdf),
 }
 
+def build_csv(rows):
+    buffer = StringIO()
+    writer = csv.writer(buffer, delimiter=';')
+    writer.writerow(CSV_HEADERS)
+    for row in rows:
+        writer.writerow([row.get(h, "") for h in CSV_HEADERS])
+    return buffer.getvalue().encode("utf-8-sig")
+
 @app.route('/api/download', methods=['GET'])
 @app.route('/api/download/<fmt>', methods=['GET'])
+@auth.login_required
 def download_csv(fmt=None):
     """Download da sessao em CSV (padrao), Excel (.xlsx) ou PDF"""
     try:
@@ -240,59 +256,65 @@ def download_csv(fmt=None):
         if fmt not in {'csv', *EXPORT_FORMATS}:
             return jsonify({"success": False, "message": "Formato inválido. Use csv, xlsx ou pdf."}), 400
 
-        data = read_csv_data() if os.path.exists(CSV_FILE) else []
+        data = current_rows()
         if not data:
             return jsonify({"success": False, "message": "Nenhum dado disponível"}), 404
 
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         if fmt in EXPORT_FORMATS:
             mimetype, builder = EXPORT_FORMATS[fmt]
-            return send_file(
-                BytesIO(builder(data)),
-                mimetype=mimetype,
-                as_attachment=True,
-                download_name=f'nfce_data_{stamp}.{fmt}'
-            )
-        
+            content = builder(data)
+        else:
+            mimetype, content = 'text/csv', build_csv(data)
         return send_file(
-            CSV_FILE,
-            mimetype='text/csv',
+            BytesIO(content),
+            mimetype=mimetype,
             as_attachment=True,
-            download_name=f'nfce_data_{stamp}.csv'
+            download_name=f'nfce_data_{stamp}.{fmt}'
         )
     except Exception as e:
         logger.error(f"Erro ao fazer download: {str(e)}")
         return jsonify({"success": False, "message": str(e)}), 500
 
-@app.route('/api/clear', methods=['POST'])
-def clear_data():
-    """Limpa todos os dados do CSV"""
+@app.route('/api/session/new', methods=['POST'])
+@auth.login_required
+def new_session():
+    """Nova sessao: tira as notas da tela, mas mantem no historico"""
     try:
-        if os.path.exists(CSV_FILE):
-            os.remove(CSV_FILE)
-        if os.path.exists(PROCESSED_FILE):
-            os.remove(PROCESSED_FILE)
-        init_csv()
+        repo.close_session(g.user["id"])
+        return jsonify({"success": True, "message": "Nova sessão iniciada"})
+    except Exception as e:
+        logger.error(f"Erro ao iniciar nova sessão: {str(e)}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+@app.route('/api/clear', methods=['POST'])
+@auth.login_required
+def clear_data():
+    """Apaga TODAS as notas do usuario logado (sessao atual e historico)"""
+    try:
+        repo.delete_all(g.user["id"])
         return jsonify({"success": True, "message": "Dados limpos com sucesso"})
     except Exception as e:
         logger.error(f"Erro ao limpar dados: {str(e)}")
         return jsonify({"success": False, "message": str(e)}), 500
 
 @app.route('/api/report', methods=['GET'])
+@auth.login_required
 def get_report():
     """Relatorio para os graficos: por estabelecimento e produtos mais relevantes"""
     try:
         top_n = min(max(request.args.get('top', 8, type=int), 1), 50)
-        return jsonify({"success": True, "report": build_report(read_csv_data(), top_n=top_n)})
+        return jsonify({"success": True, "report": build_report(current_rows(), top_n=top_n)})
     except Exception as e:
         logger.error(f"Erro ao montar relatório: {str(e)}")
         return jsonify({"success": False, "message": str(e)}), 500
 
 @app.route('/api/stats', methods=['GET'])
+@auth.login_required
 def get_stats():
     """Retorna estatísticas dos dados"""
     try:
-        report = build_report(read_csv_data())
+        report = build_report(current_rows())
         totals = report["totals"]
         stores_by_count = sorted(report["stores"], key=lambda store: store["count"], reverse=True)
 
@@ -311,7 +333,6 @@ def get_stats():
         return jsonify({"success": False, "message": str(e)}), 500
 
 if __name__ == '__main__':
-    init_csv()
     port = int(os.environ.get('PORT', 5000))
     print("\n" + "="*60)
     print("🚀 NFCe Web Reader - Servidor iniciado!")

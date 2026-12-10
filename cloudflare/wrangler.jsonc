@@ -1,0 +1,39 @@
+{
+	// Worker + Container do NFCe Reader. NADA aqui foi criado na Cloudflare ainda.
+	// Veja cloudflare/README.md antes de rodar qualquer comando que publique.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "nfce-reader",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": { "enabled": true },
+
+	"containers": [
+		{
+			"class_name": "NfceApp",
+			// Mesmo app Python do Railway, empacotado pelo Dockerfile da raiz do repo.
+			"image": "../Dockerfile",
+			"image_build_context": "..",
+			"instance_type": "basic",
+			"max_instances": 2
+		}
+	],
+
+	"durable_objects": {
+		"bindings": [{ "name": "NFCE_APP", "class_name": "NfceApp" }]
+	},
+
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["NfceApp"] }],
+
+	"d1_databases": [
+		{
+			"binding": "NFCE_DB",
+			"database_name": "nfce-reader",
+			// Troque pelo id que o comando "wrangler d1 create nfce-reader" mostrar.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+
+	"vars": { "FLASK_ENV": "production" }
+}

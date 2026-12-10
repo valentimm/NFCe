@@ -1,0 +1,22 @@
+{
+	"name": "nfce-reader-cloudflare",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "wrangler dev",
+		"check": "tsc --noEmit",
+		"types": "wrangler types",
+		"deploy": "wrangler deploy",
+		"db:migrate:local": "wrangler d1 migrations apply nfce-reader --local",
+		"db:migrate:remote": "wrangler d1 migrations apply nfce-reader --remote",
+		"d1:local-proxy": "node scripts/d1-proxy-local.mjs"
+	},
+	"dependencies": {
+		"@cloudflare/containers": "^0.3.7"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261208.1",
+		"typescript": "^5.9.0",
+		"wrangler": "^4.173.0"
+	}
+}
