@@ -30,7 +30,7 @@
 			"binding": "NFCE_DB",
 			"database_name": "nfce-reader",
 			// Troque pelo id que o comando "wrangler d1 create nfce-reader" mostrar.
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "799be444-f4b7-4bf0-9e62-fee02a360e12",
 			"migrations_dir": "migrations"
 		}
 	],
